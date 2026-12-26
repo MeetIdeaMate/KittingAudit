@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { UiCounterBatch, UiSelect, UiTable } from "../../../components"
-import { AUDIT_TABLE_COLUMN, colorStatus, } from "./config";
+import { AUDIT_TABLE_COLUMN, AUDIT_TABLE_WIDTH, colorStatus, } from "./config";
 import AuditReport from "./auditPrint";
+import AuditReportOldFormat from "./auditPrintOldFormat";
 import { useReactToPrint } from "react-to-print";
 import { DispatchModal } from "./dispatchModal";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,9 +16,36 @@ import dayjs from "dayjs";
 import { reportTypeOptions } from "../reports/config";
 import { LabelPrint } from "./labelPrint";
 
+const AUDIT_PAGE_STYLE = `
+    @page {
+      size: A4 landscape;
+      margin: 0mm 0mm !important;
+    }
+
+    html, body {
+      background: white !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    table {
+      border-collapse: collapse !important;
+    }
+
+    table, th, td {
+      border: 1px solid #000 !important;
+    }
+  `;
+
 const PrintAuditPDF = React.forwardRef((props, ref) => (
     <div ref={ref}>
         <AuditReport selectedRecord={props?.selectedRecord} vendorName={props?.vendorName} />
+    </div>
+));
+
+const PrintAuditOldFormatPDF = React.forwardRef((props, ref) => (
+    <div ref={ref}>
+        <AuditReportOldFormat selectedRecord={props?.selectedRecord} vendorName={props?.vendorName} />
     </div>
 ));
 
@@ -30,6 +59,7 @@ export const AuditScreen = () => {
 
     const printRef = useRef();
     const labelPrintRef = useRef();
+    const oldFormatPrintRef = useRef();
     const dispatch = useDispatch();
     const queryClient = useQueryClient();
     const changeAuditStatus = (partNo, auditPayload) => api.put(`${CSLBASEURL}/update_csl_details_status/${encodeURIComponent(partNo)}`, auditPayload);
@@ -44,6 +74,7 @@ export const AuditScreen = () => {
     const [selectedRecord, setSelectedRecord] = useState({});
     const [vendorName, setVendorName] = useState("");
     const [isOpenLabel, setIsOpenLabel] = useState(false);
+    const [oldFormatRecord, setOldFormatRecord] = useState({});
 
     const { isFetching: isFetchingCRNumbers, refetch: refetchCRNumbers } = useQuery(["GET_CR_NUMBERS_DETAILS", filters?.crNumber, filters?.reportType],
         () => api.get(`${CSLBASEURL}/get_csl_details?${filters?.crNumber ? `&crNumber=${filters?.crNumber}` : ""}${filters?.reportType ? `&status=${filters?.reportType}` : ""}`), {
@@ -112,26 +143,12 @@ export const AuditScreen = () => {
             setSelectedRecord({});
             setCurrentStatus("");
         },
-        pageStyle: `
-    @page {
-      size: A4 landscape;
-      margin: 0mm 0mm !important;
-    }
+        pageStyle: AUDIT_PAGE_STYLE,
+    });
 
-    html, body {
-      background: white !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-
-    table {
-      border-collapse: collapse !important;
-    }
-
-    table, th, td {
-      border: 1px solid #000 !important;
-    }
-  `,
+    const printOldFormat = useReactToPrint({
+        content: () => oldFormatPrintRef.current,
+        pageStyle: AUDIT_PAGE_STYLE,
     });
 
     const handleLabelPrint = useReactToPrint({
@@ -192,6 +209,13 @@ export const AuditScreen = () => {
         } else if (status === "DISPATCH") {
             setIsOpenDispatch(true);
         }
+    };
+
+    // Print only: does not change the audit status.
+    const handlePrintOldFormat = (auditRec) => {
+        // The report must be rendered with this record before its content is copied for printing.
+        flushSync(() => setOldFormatRecord(auditRec));
+        printOldFormat();
     };
 
     const handlePrintLabel = (labelDetails) => {
@@ -296,7 +320,8 @@ export const AuditScreen = () => {
         <div className="audit-body">
             <UiTable
                 className="ChangeTablePadding"
-                columns={AUDIT_TABLE_COLUMN({ handlePrintAudit, handlePrintLabel })}
+                scroll={{ x: AUDIT_TABLE_WIDTH }}
+                columns={AUDIT_TABLE_COLUMN({ handlePrintAudit, handlePrintLabel, handlePrintOldFormat })}
                 dataSource={auditSource || []}
                 rowClassName={(record) =>
                     record?.isParentPart ? (record?.status === "DISPATCH" ? "parent-part-row-comleted" : record?.status === "AUDIT" ? "parent-part-row-inprogross" : record?.status === "NOT_AUDIT" ? "parent-part-row" : "") : ""
@@ -308,6 +333,13 @@ export const AuditScreen = () => {
             <PrintAuditPDF
                 selectedRecord={selectedRecord}
                 ref={printRef}
+                vendorName={vendorName}
+            />
+        </div>
+        <div style={{ display: "none", width: "100%" }}>
+            <PrintAuditOldFormatPDF
+                selectedRecord={oldFormatRecord}
+                ref={oldFormatPrintRef}
                 vendorName={vendorName}
             />
         </div>

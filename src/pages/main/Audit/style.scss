@@ -308,6 +308,11 @@ $bg: #ffffff;
 .audit-body {
     flex: 1;
     overflow-y: auto;
+
+    // .ant-table-thead > tr > th {
+    //     white-space: nowrap;
+    //     vertical-align: middle;
+    // }
 }
 
 .status-dot {
@@ -410,4 +415,177 @@ $bg: #ffffff;
     padding: 2px 4px;
     line-height: 1.2;
     z-index: 1;
+}
+
+// Old format audit report (auditPrintOldFormat.js)
+.audit-report-old {
+    width: 190mm;
+    min-height: 277mm;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 20px;
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px solid #000;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+    color: #000;
+    overflow: hidden;
+
+    .report-header {
+        display: block;
+        text-align: center;
+
+        h3 {
+            font-size: 18px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+
+        p {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        h4 {
+            font-size: 15px;
+            font-weight: bold;
+        }
+    }
+
+    .table-wrapper {
+        width: 100%;
+        margin-bottom: 1px;
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        th,
+        td {
+            border: 1px solid #000;
+            padding: 0 !important;
+            margin: 0 !important;
+            text-align: center;
+            font-size: 12px;
+        }
+
+        th {
+            background-color: #fff;
+            font-weight: bold;
+            height: 20px;
+            line-height: 20px;
+        }
+
+        td {
+            height: 16px;
+            line-height: 17px;
+
+            &.left {
+                text-align: left;
+                text-indent: 4px;
+            }
+        }
+    }
+
+    .bottom-layout-table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1px solid #000;
+        table-layout: fixed;
+
+        td {
+            border: 1px solid #000;
+            font-size: 11px;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        .meta-row td {
+            height: 17px;
+            line-height: 17px;
+        }
+
+        .col-label {
+            width: 160px;
+            text-align: left;
+            text-indent: 4px;
+        }
+
+        .col-value {
+            width: 280px;
+            text-align: left;
+            text-indent: 4px;
+        }
+
+        .signature-cell-container {
+            vertical-align: top;
+            position: relative;
+        }
+
+        .remark-block-cell,
+        .note-block-cell {
+            height: 30px;
+            text-align: left;
+            text-indent: 4px;
+            line-height: 1.6;
+            padding-top: 4px !important;
+        }
+    }
+
+    .sig-flex-inner {
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        height: 100px;
+        padding: 0 20px;
+    }
+
+    .sig-interactive-field {
+        display: flex;
+        align-items: flex-end;
+        font-size: 12px;
+    }
+
+    .ink-faint-line {
+        display: inline-block;
+        width: 140px;
+        height: 14px;
+        margin-left: 6px;
+        border-bottom: 1px solid #999;
+    }
+
+    .outside-approvals-row {
+        display: flex;
+        justify-content: center;
+        gap: 60px;
+        width: 100%;
+        padding-bottom: 20px;
+    }
+
+    .approval-signature-line {
+        display: flex;
+        align-items: flex-end;
+        font-size: 12px;
+
+        span:last-child {
+            margin-left: 6px;
+            color: #000;
+        }
+    }
+
+    .bottom-section-break {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    @media print {
+        width: 100%;
+        height: auto;
+        min-height: unset;
+        overflow: visible;
+        border: none;
+    }
 }
