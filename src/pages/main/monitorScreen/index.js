@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { UiTable, UiSelect } from "../../../components";
 import * as api from "../../../actions";
-import { MASTERDATA_URL, PARTS_VERIFICATION_URL } from "../../../apiservices/endpoints";
+import { CSLBASEURL, MASTERDATA_URL, PARTS_VERIFICATION_URL } from "../../../apiservices/endpoints";
 import { useQuery } from "@tanstack/react-query";
 import { showToast } from "../../../components/UiToastNotification";
+import { SessionPanel, withPanelView } from "./scanPanel";
 import "./Styles.scss";
 import {
     ArrowLeftOutlined,
@@ -45,9 +46,12 @@ const getPartColumns = () => [
         key: "partImage",
         width: 60,
         render: (capturedImageUrls, record) => {
-            const image =  record?.referenceImageUrl || (capturedImageUrls || [])?.[0];
+            const capturedImage = capturedImageUrls?.[0];
+            const image = record?.referenceImageUrl
+                ? `${MASTERDATA_URL}/get_image/${record?.referenceImageUrl}`
+                : capturedImage && `${CSLBASEURL}/get_scanned_image/${capturedImage}`;
             return image ? (
-                <Image src={`${MASTERDATA_URL}/get_image/${image}`} alt="" className="part-thumb" />
+                <Image src={image} alt="" className="part-thumb" />
             ) : (
                 <span className="part-thumb part-thumb--empty">—</span>
             );
@@ -89,26 +93,33 @@ const getPartColumns = () => [
     },
 ];
 
-const toSessionMap = (list) =>
+const toSessionMap = (list, prev) =>
     (list || []).reduce((map, session) => {
-        if (session?.userId) map[session.userId] = session;
+        if (session?.userId) map[session.userId] = withPanelView(session, prev?.[session.userId]);
         return map;
     }, {});
 
 export const PartsVerification = () => {
     const scrollRef = useRef(null);
     const eventSourceRef = useRef(null);
+    const connectionLostRef = useRef(false);
+    // Users whose live events arrived while the full list was loading: those are newer than the list.
+    const liveUserIdsRef = useRef(new Set());
     const [sessions, setSessions] = useState({});
     const [connectionError, setConnectionError] = useState(false);
     const [selectedUsers, setSelectedUsers] = useState(null);
     const [pinnedUserIds, setPinnedUserIds] = useState([]);
 
-    const CARD_WIDTH = 620;
-    const CARD_GAP = 8;
-
     const scrollBoard = (direction) => {
-        if (!scrollRef.current) return;
-        scrollRef.current.scrollBy({ left: direction * (CARD_WIDTH + CARD_GAP), behavior: "smooth" });
+        const board = scrollRef.current;
+        if (!board?.children?.length) return;
+        // Cards have different widths (with or without the scan panel), so move to the next card's edge.
+        const start = board.children[0].offsetLeft;
+        const offsets = [...board.children].map((card) => card.offsetLeft - start);
+        const left = direction > 0
+            ? offsets.find((offset) => offset > board.scrollLeft + 4)
+            : offsets.reverse().find((offset) => offset < board.scrollLeft - 4);
+        if (left !== undefined) board.scrollTo({ left, behavior: "smooth" });
     };
 
     useEffect(() => {
@@ -124,15 +135,26 @@ export const PartsVerification = () => {
         return () => window.removeEventListener("keydown", handleRemoteKeyDown);
     }, []);
 
-    const getAllSessions = () => api.get(PARTS_VERIFICATION_GET_ALL_URL);
+    const getAllSessions = () => {
+        liveUserIdsRef.current = new Set();
+        return api.get(PARTS_VERIFICATION_GET_ALL_URL);
+    };
 
-    const { isFetching: isFetchingAll } = useQuery(["FETCH_ALL_MONITOR_SESSIONS"], getAllSessions, {
+    const { refetch: refetchAllSessions } = useQuery(["FETCH_ALL_MONITOR_SESSIONS"], getAllSessions, {
         enabled: true,
         refetchOnWindowFocus: false,
         onSuccess: (res) => {
             if (res?.statusCode !== 200) return;
             const list = res?.result?.activeSessions || [];
-            setSessions((prev) => ({ ...toSessionMap(list), ...prev }));
+            const liveUserIds = [...liveUserIdsRef.current];
+            setSessions((prev) => {
+                const next = toSessionMap(list, prev);
+                liveUserIds.forEach((userId) => {
+                    if (prev[userId]) next[userId] = prev[userId];
+                    else delete next[userId];
+                });
+                return next;
+            });
         },
         onError: () => {
             showToast.error("Error", "Could not load active sessions");
@@ -147,7 +169,8 @@ export const PartsVerification = () => {
             try {
                 const session = JSON.parse(event.data);
                 if (!session?.userId) return;
-                setSessions((prev) => ({ ...prev, [session.userId]: session }));
+                liveUserIdsRef.current.add(session.userId);
+                setSessions((prev) => ({ ...prev, [session.userId]: withPanelView(session, prev[session.userId]) }));
                 setConnectionError(false);
             } catch (err) {
                 console.error("Failed to parse session-update event", err, event.data);
@@ -158,6 +181,7 @@ export const PartsVerification = () => {
             try {
                 const payload = JSON.parse(event.data);
                 if (!payload?.userId) return;
+                liveUserIdsRef.current.add(payload.userId);
                 setSessions((prev) => {
                     if (!(payload.userId in prev)) return prev;
                     const next = { ...prev };
@@ -171,8 +195,17 @@ export const PartsVerification = () => {
 
         eventSource.addEventListener("session-update", handleSessionUpdate);
         eventSource.addEventListener("session-ended", handleSessionEnded);
+        eventSource.onopen = () => {
+            setConnectionError(false);
+            // The stream sends nothing on connect, so reload the list to catch what was missed while offline.
+            if (connectionLostRef.current) {
+                connectionLostRef.current = false;
+                refetchAllSessions();
+            }
+        };
         eventSource.onerror = (err) => {
             console.error("Parts verification SSE connection error", err);
+            connectionLostRef.current = true;
             setConnectionError(true);
         };
 
@@ -182,7 +215,7 @@ export const PartsVerification = () => {
             eventSource.close();
             eventSourceRef.current = null;
         };
-    }, []);
+    }, [refetchAllSessions]);
 
     const liveUsers = useMemo(() => Object.values(sessions), [sessions]);
     const allUsers = liveUsers.length ? liveUsers : [];
@@ -248,67 +281,70 @@ export const PartsVerification = () => {
                 {orderedUsers?.map((session) => {
                     const isPinned = pinnedUserIds?.includes(session?.userId);
                     return (
-                        <div className={`user-panel ${isPinned ? "is-pinned" : ""}`} key={session?.userId}>
-                            <div className="user-panel-header">
-                                <img src={user_icon} alt="" className="user-avatar" />
-                                <span className="user-name">{session?.userName}</span>
-                                <div className="user-panel-actions">
-                                    {isPinned && (
-                                        <span className="pinned-badge">
-                                            <PushpinFilled /> Pinned this User
-                                        </span>
-                                    )}
-                                    <button
-                                        type="button"
-                                        className={`pin-toggle ${isPinned ? "is-active" : ""}`}
-                                        onClick={() => handlePinToggle(session?.userId)}
-                                        title={isPinned ? "Unpin user" : "Pin user"}
-                                    >
-                                        {isPinned ? <PushpinFilled /> : <PushpinOutlined />}
-                                    </button>
+                        <div className={`user-group ${session?.panelView ? "has-scan-panel" : ""}`} key={session?.userId}>
+                            <div className={`user-panel ${isPinned ? "is-pinned" : ""}`}>
+                                <div className="user-panel-header">
+                                    <img src={user_icon} alt="" className="user-avatar" />
+                                    <span className="user-name">{session?.userName}</span>
+                                    <div className="user-panel-actions">
+                                        {isPinned && (
+                                            <span className="pinned-badge">
+                                                <PushpinFilled /> Pinned this User
+                                            </span>
+                                        )}
+                                        <button
+                                            type="button"
+                                            className={`pin-toggle ${isPinned ? "is-active" : ""}`}
+                                            onClick={() => handlePinToggle(session?.userId)}
+                                            title={isPinned ? "Unpin user" : "Pin user"}
+                                        >
+                                            {isPinned ? <PushpinFilled /> : <PushpinOutlined />}
+                                        </button>
+                                    </div>
                                 </div>
-                            </div>
 
-                            <div className="device-row">
-                                <div className="device-info">
-                                    <div className="device-id">{session?.crNumber}</div>
-                                    <div className="device-model">{session?.fimNumber}</div>
+                                <div className="device-row">
+                                    <div className="device-info">
+                                        <div className="device-id">{session?.crNumber}</div>
+                                        <div className="device-model">{session?.fimNumber}</div>
+                                    </div>
+                                    <div className="stat-pills">
+                                        <div className="stat-pill stat-pill--total">
+                                            <span className="stat-pill-label">Total Part Qty</span>
+                                            <span className="stat-pill-value">
+                                                {session?.totalQty ?? 0}
+                                                <img className="stat-pill-icon" src={totalPartsIcon} alt="" />
+                                            </span>
+                                        </div>
+                                        <div className="stat-pill stat-pill--verified">
+                                            <span className="stat-pill-label">Verified Qty</span>
+                                            <span className="stat-pill-value">
+                                                {session?.verifiedQty ?? 0}
+                                                <img className="stat-pill-icon" src={verifyPartsIcon} alt="" />
+                                            </span>
+                                        </div>
+                                        <div className="stat-pill stat-pill--pending">
+                                            <span className="stat-pill-label">Pending Qty</span>
+                                            <span className="stat-pill-value">
+                                                {session?.pendingQty ?? 0}
+                                                <img className="stat-pill-icon" src={pendingPartsIcon} alt="" />
+                                            </span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="stat-pills">
-                                    <div className="stat-pill stat-pill--total">
-                                        <span className="stat-pill-label">Total Part Qty</span>
-                                        <span className="stat-pill-value">
-                                            {session?.totalQty ?? 0}
-                                            <img className="stat-pill-icon" src={totalPartsIcon} alt="" />
-                                        </span>
-                                    </div>
-                                    <div className="stat-pill stat-pill--verified">
-                                        <span className="stat-pill-label">Verified Qty</span>
-                                        <span className="stat-pill-value">
-                                            {session?.verifiedQty ?? 0}
-                                            <img className="stat-pill-icon" src={verifyPartsIcon} alt="" />
-                                        </span>
-                                    </div>
-                                    <div className="stat-pill stat-pill--pending">
-                                        <span className="stat-pill-label">Pending Qty</span>
-                                        <span className="stat-pill-value">
-                                            {session?.pendingQty ?? 0}
-                                            <img className="stat-pill-icon" src={pendingPartsIcon} alt="" />
-                                        </span>
-                                    </div>
+                                <div className="user-panel-body">
+                                    <UiTable
+                                        className="parts-table"
+                                        columns={getPartColumns()}
+                                        dataSource={session?.partDetails || []}
+                                        rowKey="partId"
+                                        pagination={false}
+                                        scroll={{ y: 1 }} 
+                                        rowClassName={(record) => (record?.status === "NOT_MATCHED" ? "row-pending" : "")}
+                                    />
                                 </div>
                             </div>
-                            <div className="user-panel-body">
-                                <UiTable
-                                    className="parts-table"
-                                    columns={getPartColumns()}
-                                    dataSource={session?.partDetails || []}
-                                    rowKey="partId"
-                                    pagination={false}
-                                    scroll={{ y: 1 }} 
-                                    rowClassName={(record) => (record?.status === "NOT_MATCHED" ? "row-pending" : "")}
-                                />
-                            </div>
+                            <SessionPanel session={session} />
                         </div>
                     );
                 })}
