@@ -28,6 +28,13 @@ export const DASHBOARDBASEURL = `${CSLBASEURL}/dashboard`;
 export const MASTERDATA_URL = `${MASTER_DEV_BASE_URL}master-data`;
 export const PARTS_VERIFICATION_URL = `${MASTER_DEV_BASE_URL}csl`;
 
+//TV Access
+export const TV_ACCESS_URL = `${MASTER_DEV_BASE_URL}tv-access`;
+export const TV_ACCESS_REQUEST = `${TV_ACCESS_URL}/request`;
+export const TV_ACCESS_TOKEN = `${TV_ACCESS_URL}/token`;
+export const MONITOR_ACTIVE_SESSIONS_URL = `${PARTS_VERIFICATION_URL}/monitoring/get_active_sessions_users_details`;
+export const MONITOR_LIVE_STREAM_URL = `${PARTS_VERIFICATION_URL}/monitoring/live_stream`;
+
 
 
 

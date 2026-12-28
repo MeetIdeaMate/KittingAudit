@@ -22,6 +22,7 @@ import UiDoughnutChart from "./UiDoughnutChart";
 import UiDecimalNumber from "./UiDecimalNumber";
 import ExcelUploadLayout from "./ExcelUploadScreen";
 import { UiFetchProgress } from "./UiFetchProgress";
+import UiQRCode from "./UiQRCode";
 export {
     UiTextBox,
     UiFormWrapper,
@@ -47,4 +48,5 @@ export {
     UiDecimalNumber,
     ExcelUploadLayout,
     UiFetchProgress,
+    UiQRCode,
 };
