@@ -1,0 +1,140 @@
+.tv-login-page {
+    box-sizing: border-box;
+    min-height: 100vh;
+    width: 100%;
+    padding: clamp(16px, 2.5vw, 32px);
+    background: var(--primary-color, #1d1d41);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tv-login-card {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: calc(100vh - clamp(32px, 5vw, 64px));
+    background: #ffffff;
+    border-radius: 14px;
+    padding: clamp(32px, 5vw, 72px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(36px, 6vw, 96px);
+}
+
+.tv-login-checking {
+    font-size: clamp(20px, 2vw, 28px);
+    font-weight: 600;
+    color: var(--primary-color, #1d1d41);
+}
+
+.tv-login-qr-column {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+
+.tv-login-qr-frame {
+    padding: 8px;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tv-login-qr-placeholder {
+    width: 300px;
+    height: 300px;
+    border-radius: 12px;
+    background: #f5f6fa;
+}
+
+.tv-login-scan-label {
+    margin: 0;
+    font-size: clamp(15px, 1.3vw, 20px);
+    color: #5d6475;
+    font-weight: 500;
+}
+
+.tv-login-content {
+    flex: 0 1 560px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.tv-access-ended-banner {
+    box-sizing: border-box;
+    width: 100%;
+    margin-bottom: 24px;
+    padding: 14px 20px;
+    border-radius: 10px;
+    background: #ffe6d0;
+    color: #8a3c00;
+    font-size: clamp(15px, 1.4vw, 20px);
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.tv-login-title {
+    margin: 0 0 16px;
+    font-size: clamp(32px, 3.2vw, 48px);
+    font-weight: 700;
+    line-height: 1.15;
+    color: #101828;
+}
+
+.tv-login-instructions {
+    margin: 0 0 32px;
+    font-size: clamp(17px, 1.5vw, 24px);
+    line-height: 1.45;
+    color: #5d6475;
+}
+
+.tv-login-code {
+    margin: 0 0 28px;
+    font-size: clamp(44px, 5vw, 76px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 0.04em;
+    color: var(--primary-color, #1d1d41);
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+}
+
+.tv-login-countdown {
+    margin: 0;
+    font-size: clamp(16px, 1.4vw, 22px);
+    color: #3f4656;
+    font-variant-numeric: tabular-nums;
+
+    strong {
+        font-weight: 700;
+        color: #101828;
+    }
+}
+
+.tv-monitor-screen {
+    height: 100vh;
+    width: 100%;
+
+    .monitor-screen {
+        height: 100vh;
+    }
+}
+
+@media (max-width: 900px) {
+    .tv-login-card {
+        flex-direction: column;
+        text-align: center;
+        gap: 32px;
+        padding: 32px 24px;
+    }
+
+    .tv-login-content {
+        align-items: center;
+    }
+}

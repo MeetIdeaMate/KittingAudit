@@ -2,6 +2,7 @@
   "name": "processaudit",
   "version": "v1.0.3.5",
   "private": true,
+  "proxy": "https://audit-dev.techlambdas.com",
   "dependencies": {
     "@ant-design/icons": "^6.1.0",
     "@firebase/app": "^0.10.18",
