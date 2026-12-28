@@ -431,6 +431,14 @@ $bg: #ffffff;
     font-size: 12px;
     color: #000;
     overflow: hidden;
+    position: relative;
+
+    .report-qr {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        line-height: 0;
+    }
 
     .report-header {
         display: block;
