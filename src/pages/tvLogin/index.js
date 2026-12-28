@@ -12,10 +12,12 @@ import {
 } from "../../apiservices/endpoints";
 import {
     pendingPartsIcon,
+    tl_pdf_logo,
     totalPartsIcon,
     user_icon,
     verifyPartsIcon,
 } from "../../assets/images";
+import packageJson from "../../../package.json";
 import { SessionPanel, withPanelView } from "../main/monitorScreen/scanPanel";
 import { connectEventStream } from "../../utils";
 import {
@@ -571,6 +573,18 @@ const TvLogin = () => {
                         <div className="monitor-header-titles">
                             <h2>{TV_COPY.monitorTitle}</h2>
                             <p>{TV_COPY.monitorSubtitle}</p>
+                        </div>
+                        <div className="tv-monitor-brand">
+                            <img
+                                src={tl_pdf_logo}
+                                alt="TechLambdas"
+                                className="tv-monitor-brand-logo"
+                            />
+                            {packageJson?.version && (
+                                <span className="tv-monitor-brand-version">
+                                    {packageJson.version}
+                                </span>
+                            )}
                         </div>
                     </div>
 

@@ -1,6 +1,6 @@
 import Barcode from "react-barcode";
-import { otislogoPdf } from "../../../../assets/images";
 import dayjs from "dayjs";
+import { TechLambdasLogo } from "../../../../assets/images";
 
 const CableMainBarcode = ({ stickers, vendorName }) => {
     return (
@@ -29,7 +29,9 @@ const CableMainBarcode = ({ stickers, vendorName }) => {
                                                     />
                                                     <p style={{ padding: 0, margin: 0, fontSize: "14px" }}>{details?.barCode}</p>
                                                 </div>
-                                                <div className="companyLogo"><img src={otislogoPdf} alt="loading" /></div>
+                                                <div className="companyLogo">
+                                                <span style={{ display: "inline-block", fontSize: "16px", fontWeight: 700 }}>TechLambdas</span>
+                                            </div>
                                             </div>
                                         </div>
                                     </th>
