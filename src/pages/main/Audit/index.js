@@ -6,7 +6,7 @@ import AuditReport from "./auditPrint";
 import AuditReportOldFormat from "./auditPrintOldFormat";
 import { useReactToPrint } from "react-to-print";
 import { DispatchModal } from "./dispatchModal";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "../../../actions";
 import { CONFIG, CSLBASEURL } from "../../../apiservices/endpoints";
 import { useDispatch } from "react-redux";
@@ -73,6 +73,14 @@ export const AuditScreen = () => {
     const [currentStatus, setCurrentStatus] = useState("");
     const [selectedRecord, setSelectedRecord] = useState({});
     const [vendorName, setVendorName] = useState("");
+    // Stays true from the click until the print frame is handed to the browser's print preview (or printing fails).
+    const [isPreparingPrint, setIsPreparingPrint] = useState(false);
+    const printFrame = (iframe) => {
+        setIsPreparingPrint(false);
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        return Promise.resolve();
+    };
     const [isOpenLabel, setIsOpenLabel] = useState(false);
     const [oldFormatRecord, setOldFormatRecord] = useState({});
 
@@ -136,6 +144,8 @@ export const AuditScreen = () => {
 
     const handlePrint = useReactToPrint({
         content: () => isOpenLabel ? labelPrintRef.current : printRef.current,
+        print: printFrame,
+        onPrintError: () => setIsPreparingPrint(false),
         onAfterPrint: () => {
             if (selectedRecord?.status === "NOT_AUDIT") {
                 refetchGetAllAudit();
@@ -148,11 +158,15 @@ export const AuditScreen = () => {
 
     const printOldFormat = useReactToPrint({
         content: () => oldFormatPrintRef.current,
+        print: printFrame,
+        onPrintError: () => setIsPreparingPrint(false),
         pageStyle: AUDIT_PAGE_STYLE,
     });
 
     const handleLabelPrint = useReactToPrint({
         content: () => labelPrintRef.current,
+        print: printFrame,
+        onPrintError: () => setIsPreparingPrint(false),
         onAfterPrint: () => {
             setSelectedRecord({});
             setCurrentStatus("");
@@ -164,30 +178,39 @@ export const AuditScreen = () => {
     `,
     });
 
-    const { isFetching: isFetchingAuditUpdate } = useQuery(["UPDATE_AUDIT_STATUS", ""], changeAuditStatus, {
-        enabled: false,
-        refetchOnWindowFocus: false,
-        onSuccess: auditResponse => {
-            if (auditResponse?.status === 200) {
-                if (currentStatus === "AUDIT") {
-                    handlePrint();
+    // A mutation, not a prefetched query: every click sends its own request. A shared query key
+    // reused an in-flight request, so a second click on another row could skip its API call.
+    const { mutate: updateAuditStatus, isLoading: isFetchingAuditUpdate } = useMutation(
+        ({ partNo, payload }) => changeAuditStatus(partNo, payload),
+        {
+            onSuccess: (auditResponse, { status }) => {
+                if (auditResponse?.status === 200) {
+                    if (status === "AUDIT") {
+                        handlePrint();
+                    } else {
+                        setIsOpenDispatch(false);
+                        refetchGetAllAudit();
+                        setSelectedRecord({});
+                        setCurrentStatus("");
+                    }
+                    showToast.success("Success", auditResponse?.data?.result?.updateCslDetails || "Update successfully");
                 } else {
-                    setIsOpenDispatch(false);
-                    refetchGetAllAudit();
-                    setSelectedRecord({});
-                    setCurrentStatus("");
+                    setIsPreparingPrint(false);
+                    showToast.error("Error", auditResponse?.response?.data?.error?.message || auditResponse?.response?.data?.message);
                 }
-                showToast.success("Success", auditResponse?.data?.result?.updateCslDetails || "Update successfully");
-            } else {
-                showToast.error("Error", auditResponse?.response?.data?.error?.message || auditResponse?.response?.data?.message);
-            }
-        },
-    });
+            },
+            onError: (error) => {
+                setIsPreparingPrint(false);
+                showToast.error("Error", error?.response?.data?.error?.message || error?.message || "Audit status update failed");
+            },
+        }
+    );
 
     const { isFetching: isFecthingManualPacking } = useQuery(["UPDATE_MANUAL_PACKING", ""], markPacking, {
         onSuccess: (markPackingResponse) => {
             if (markPackingResponse?.status === 200) {
                 showToast.success("Success", markPackingResponse?.data?.result?.isPacking);
+                setIsPreparingPrint(true);
                 setIsOpenLabel(true);
                 refetchGetAllAudit();
             }
@@ -203,9 +226,13 @@ export const AuditScreen = () => {
             date: date ? dayjs(date).format('YYYY-MM-DDTHH:mm:ss.SSS[Z]') : dayjs().format('YYYY-MM-DDTHH:mm:ss.SSS[Z]'),
             userId: sessionStorage.getItem("userId"),
         }
+        // Printing starts now when the status update is sent, or when the report is printed directly.
+        if (status === "AUDIT" && (!auditRec?.auditDate || auditRec?.status !== "NOT_AUDIT")) {
+            setIsPreparingPrint(true);
+        }
         if ((status === "AUDIT" && !auditRec?.auditDate) || (status === "DISPATCH" && date)) {
             payload.status = status;
-            queryClient.prefetchQuery(["UPDATE_AUDIT_STATUS", ""], () => changeAuditStatus(auditRec?.cslDetailInfoId, payload));
+            updateAuditStatus({ partNo: auditRec?.cslDetailInfoId, payload, status });
         } else if (status === "DISPATCH") {
             setIsOpenDispatch(true);
         }
@@ -214,6 +241,7 @@ export const AuditScreen = () => {
     // Print only: does not change the audit status.
     const handlePrintOldFormat = (auditRec) => {
         // The report must be rendered with this record before its content is copied for printing.
+        setIsPreparingPrint(true);
         flushSync(() => setOldFormatRecord(auditRec));
         printOldFormat();
     };
@@ -224,6 +252,7 @@ export const AuditScreen = () => {
             queryClient.prefetchQuery(["UPDATE_MANUAL_PACKING", ""], () => markPacking(labelDetails?.cslDetailInfoId, { date: new Date().toISOString() }));
         }
         else {
+            setIsPreparingPrint(true);
             setIsOpenLabel(true);
         }
     };
@@ -267,9 +296,9 @@ export const AuditScreen = () => {
     }, [isCallCRNumber, refetchCRNumbers]);
 
     useEffect(() => {
-        let isLoading = isFetchingCRNumbers || isFetchingGetAllAudit || isFetchingAuditUpdate;
+        let isLoading = isFetchingCRNumbers || isFetchingGetAllAudit || isFetchingAuditUpdate || isPreparingPrint;
         dispatch(loaderReducer(isLoading));
-    }, [dispatch, isFetchingCRNumbers, isFetchingGetAllAudit, isFetchingAuditUpdate]);
+    }, [dispatch, isFetchingCRNumbers, isFetchingGetAllAudit, isFetchingAuditUpdate, isPreparingPrint]);
 
     return <div className="audit-page">
         <div className="audit-header" style={{ display: "flex", justifyContent: "space-between", padding: "0 5px" }}>
