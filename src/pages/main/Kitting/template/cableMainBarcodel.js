@@ -1,6 +1,6 @@
 import Barcode from "react-barcode";
 import dayjs from "dayjs";
-import { TechLambdasLogo } from "../../../../assets/images";
+import { otislogoPdf, TechLambdasLogo } from "../../../../assets/images";
 
 const CableMainBarcode = ({ stickers, vendorName }) => {
     return (
