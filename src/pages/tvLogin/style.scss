@@ -124,6 +124,54 @@
     .monitor-screen {
         height: 100vh;
     }
+
+    .monitor-header {
+        align-items: center;
+    }
+}
+
+.tv-monitor-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.tv-monitor-brand-logo {
+    height: 36px;
+    width: auto;
+    display: block;
+    object-fit: contain;
+}
+
+.tv-monitor-brand-version {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #e4e7ec;
+    color: #475467;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+    .tv-monitor-screen .monitor-header {
+        align-items: flex-start;
+    }
+
+    .tv-monitor-brand {
+        margin-left: 0;
+    }
+
+    .tv-monitor-brand-logo {
+        height: 30px;
+    }
 }
 
 @media (max-width: 900px) {
