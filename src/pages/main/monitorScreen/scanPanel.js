@@ -70,12 +70,15 @@ const ScanResultPanel = ({ session }) => {
 
             <div className="scan-section">
                 <div className="scan-section-title">Expected Part</div>
-                <div className="scan-section-image">
-                    {part?.referenceImageUrl ? (
-                        <Image src={`${MASTERDATA_URL}/get_image/${part?.referenceImageUrl}`} alt="Expected part" />
-                    ) : (
-                        <span className="scan-section-empty">No reference image</span>
-                    )}
+                <div className="scan-section-body">
+                    <div className="scan-section-image">
+                        {part?.referenceImageUrl ? (
+                            <Image src={`${MASTERDATA_URL}/get_image/${part?.referenceImageUrl}`} alt="Expected part" />
+                        ) : (
+                            <span className="scan-section-empty">No reference image</span>
+                        )}
+                    </div>
+                    <div className="scan-section-missing" aria-hidden="true" />
                 </div>
             </div>
 
@@ -94,13 +97,11 @@ const ScanResultPanel = ({ session }) => {
                             <span className="scan-section-empty">{scan ? "Image not available" : "Not scanned yet"}</span>
                         )}
                     </div>
-                    {missingFeatures.length > 0 && (
-                        <ul className="scan-section-missing">
-                            {missingFeatures.map((feature, index) => (
-                                <li key={`${feature}-${index}`}>{feature}</li>
-                            ))}
-                        </ul>
-                    )}
+                    <ul className="scan-section-missing">
+                        {missingFeatures.map((feature, index) => (
+                            <li key={`${feature}-${index}`}>{feature}</li>
+                        ))}
+                    </ul>
                 </div>
             </div>
         </div>
