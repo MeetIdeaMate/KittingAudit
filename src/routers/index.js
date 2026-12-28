@@ -1,6 +1,6 @@
 import { ConfigProvider } from "antd";
 import React, { useEffect } from "react";
-import { Route, Routes, useNavigate } from "react-router-dom";
+import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Login } from "../pages";
 import LayoutComponent from "../pages/main/layout";
 import { User } from "../pages/main/User";
@@ -13,21 +13,24 @@ import AuditDashboard from "../pages/main/Dashboard/auditDashBoard";
 import Invoice from "../pages/main/Invoice";
 import { MasterData } from "../pages/main/masterData";
 import PartsVerification from "../pages/main/monitorScreen";
+import TvLogin from "../pages/tvLogin";
 
 export const RouterNavigation = () => {
 
     const authenticatedStorage = sessionStorage.getItem("_ac");
     const navigate = useNavigate();
+    const location = useLocation();
 
     useEffect(() => {
         const isAuthenticated = Boolean(authenticatedStorage);
-        if (!isAuthenticated && window?.location?.pathname !== "/") {
+        const isTvRoute = location?.pathname === "/tv";
+        if (!isAuthenticated && !isTvRoute && location?.pathname !== "/") {
             navigate("/");
         }
         if (window?.location?.pathname === "/" || window?.location?.pathname === "/jobcards") {
             navigate(window?.location?.pathname, { replace: true });
         }
-    }, [authenticatedStorage, navigate]);
+    }, [authenticatedStorage, location?.pathname, navigate]);
 
     return <React.Fragment>
         <ConfigProvider
@@ -46,6 +49,7 @@ export const RouterNavigation = () => {
         >
             {authenticatedStorage ? (
                 <Routes>
+                    <Route path="/tv" element={<TvLogin />} />
                     <Route path="/" element={<LayoutComponent />}>
                         <Route path="/CSLUpload" element={<CSLUpload />} />
                         <Route path="/SOBUpload" element={<SOBUpload />} />
@@ -62,6 +66,7 @@ export const RouterNavigation = () => {
                 </Routes>
             ) : (
                 <Routes>
+                    <Route path="/tv" element={<TvLogin />} />
                     <Route path="/" element={<Login />} />
                 </Routes>
             )}

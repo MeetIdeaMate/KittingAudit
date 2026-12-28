@@ -5,6 +5,7 @@ import { CSLBASEURL, MASTERDATA_URL, PARTS_VERIFICATION_URL } from "../../../api
 import { useQuery } from "@tanstack/react-query";
 import { showToast } from "../../../components/UiToastNotification";
 import { SessionPanel, withPanelView } from "./scanPanel";
+import { connectEventStream } from "../../../utils";
 import "./Styles.scss";
 import {
     ArrowLeftOutlined,
@@ -162,8 +163,7 @@ export const PartsVerification = () => {
     });
 
     useEffect(() => {
-        const eventSource = new EventSource(PARTS_VERIFICATION_SSE_URL, { withCredentials: true });
-        eventSourceRef.current = eventSource;
+        const token = sessionStorage.getItem("_ac");
 
         const handleSessionUpdate = (event) => {
             try {
@@ -193,26 +193,34 @@ export const PartsVerification = () => {
             }
         };
 
-        eventSource.addEventListener("session-update", handleSessionUpdate);
-        eventSource.addEventListener("session-ended", handleSessionEnded);
-        eventSource.onopen = () => {
-            setConnectionError(false);
-            // The stream sends nothing on connect, so reload the list to catch what was missed while offline.
-            if (connectionLostRef.current) {
-                connectionLostRef.current = false;
-                refetchAllSessions();
-            }
-        };
-        eventSource.onerror = (err) => {
-            console.error("Parts verification SSE connection error", err);
-            connectionLostRef.current = true;
-            setConnectionError(true);
-        };
+        const streamClient = connectEventStream({
+            url: PARTS_VERIFICATION_SSE_URL,
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            credentials: "include",
+            autoReconnect: true,
+            reconnectDelayMs: 3000,
+            listeners: {
+                "session-update": handleSessionUpdate,
+                "session-ended": handleSessionEnded,
+            },
+            onOpen: () => {
+                setConnectionError(false);
+                // The stream sends nothing on connect, so reload the list to catch what was missed while offline.
+                if (connectionLostRef.current) {
+                    connectionLostRef.current = false;
+                    refetchAllSessions();
+                }
+            },
+            onError: (err) => {
+                console.error("Parts verification SSE connection error", err);
+                connectionLostRef.current = true;
+                setConnectionError(true);
+            },
+        });
+        eventSourceRef.current = streamClient;
 
         return () => {
-            eventSource.removeEventListener("session-update", handleSessionUpdate);
-            eventSource.removeEventListener("session-ended", handleSessionEnded);
-            eventSource.close();
+            streamClient.close();
             eventSourceRef.current = null;
         };
     }, [refetchAllSessions]);
