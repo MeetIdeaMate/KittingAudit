@@ -1,25 +1,27 @@
 .tv-login-page {
     box-sizing: border-box;
-    min-height: 100vh;
+    height: 100vh;
     width: 100%;
     padding: clamp(16px, 2.5vw, 32px);
     background: var(--primary-color, #1d1d41);
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
 }
 
 .tv-login-card {
     box-sizing: border-box;
     width: 100%;
-    min-height: calc(100vh - clamp(32px, 5vw, 64px));
+    height: 100%;
     background: #ffffff;
     border-radius: 14px;
-    padding: clamp(32px, 5vw, 72px);
+    padding: clamp(24px, 3.5vw, 56px);
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: clamp(36px, 6vw, 96px);
+    gap: clamp(32px, 5vw, 84px);
+    overflow: hidden;
 }
 
 .tv-login-checking {
@@ -66,6 +68,101 @@
     align-items: flex-start;
 }
 
+.tv-login-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: clamp(12px, 2vh, 20px);
+}
+
+.tv-login-brand-logo {
+    height: 40px;
+    width: auto;
+    display: block;
+    object-fit: contain;
+}
+
+.tv-dino-notice {
+    box-sizing: border-box;
+    width: 100%;
+    margin-bottom: clamp(12px, 2vh, 18px);
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid #d0d5dd;
+    background: #f8f9fa;
+    color: #535353;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    &--offline {
+        border-color: #fecdca;
+        background: #fef3f2;
+
+        .tv-dino-title {
+            color: #b42318;
+        }
+    }
+
+    &--slow {
+        border-color: #fedf89;
+        background: #fffaeb;
+
+        .tv-dino-title {
+            color: #b54708;
+        }
+    }
+
+    &--full {
+        max-width: 520px;
+        margin-bottom: 0;
+        flex-direction: column;
+        text-align: center;
+        padding: 36px 28px;
+        gap: 12px;
+
+        .tv-dino-svg {
+            width: 64px;
+            height: 68px;
+        }
+    }
+}
+
+.tv-dino-svg {
+    flex-shrink: 0;
+    width: 48px;
+    height: 50px;
+    color: #535353;
+}
+
+.tv-dino-text {
+    min-width: 0;
+}
+
+.tv-dino-title {
+    margin: 0 0 4px;
+    font-size: clamp(18px, 1.8vw, 24px);
+    font-weight: 700;
+    line-height: 1.25;
+    color: #202124;
+}
+
+.tv-dino-subtitle {
+    margin: 0 0 8px;
+    font-size: clamp(14px, 1.2vw, 17px);
+    line-height: 1.45;
+    color: #5f6368;
+}
+
+.tv-dino-code {
+    display: inline-block;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: #5f6368;
+}
+
 .tv-access-ended-banner {
     box-sizing: border-box;
     width: 100%;
@@ -80,23 +177,23 @@
 }
 
 .tv-login-title {
-    margin: 0 0 16px;
-    font-size: clamp(32px, 3.2vw, 48px);
+    margin: 0 0 clamp(8px, 1.5vh, 14px);
+    font-size: clamp(28px, 3vw, 44px);
     font-weight: 700;
     line-height: 1.15;
     color: #101828;
 }
 
 .tv-login-instructions {
-    margin: 0 0 32px;
-    font-size: clamp(17px, 1.5vw, 24px);
-    line-height: 1.45;
+    margin: 0 0 clamp(14px, 2.5vh, 24px);
+    font-size: clamp(16px, 1.4vw, 22px);
+    line-height: 1.4;
     color: #5d6475;
 }
 
 .tv-login-code {
-    margin: 0 0 28px;
-    font-size: clamp(44px, 5vw, 76px);
+    margin: 0 0 clamp(14px, 2.2vh, 22px);
+    font-size: clamp(40px, 4.5vw, 68px);
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: 0.04em;

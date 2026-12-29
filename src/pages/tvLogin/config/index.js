@@ -8,7 +8,7 @@ import { monitor_inprogress, monitor_pending } from "../../../assets/images";
 export const TV_QR_PREFIX = "TVCONNECT:";
 export const TV_POLL_INTERVAL_MS = 3000;
 export const TV_NETWORK_RETRY_MS = 3000;
-export const TV_SLOW_NETWORK_MS = 5000;
+export const TV_SLOW_NETWORK_MS = 4000;
 export const TV_EXPIRY_CHECK_INTERVAL_MS = 30000;
 export const TV_DEFAULT_EXPIRES_SECONDS = 180;
 
@@ -35,8 +35,12 @@ export const TV_COPY = {
     monitorSubtitle: "Live overview of part verification by user",
     activeUserLabel: "Active User",
     connectionLost: "Live connection lost — trying to reconnect…",
-    networkDisconnected: "Network disconnected — please check your internet connection…",
-    networkSlow: "Slow network detected — data may take longer to update…",
+    offlineTitle: "No internet",
+    offlineSubtitle: "Check your Wi-Fi or LAN cable. Trying to reconnect automatically…",
+    offlineCode: "ERR_INTERNET_DISCONNECTED",
+    slowTitle: "Slow network connection",
+    slowSubtitle: "Taking longer than usual to reach the server. Please wait…",
+    slowCode: "SLOW_NETWORK",
 };
 
 export const INITIAL_TV_REQUEST_INFO = {
@@ -55,6 +59,7 @@ export const INITIAL_TV_BOOLEANS = {
     isAccessEnded: false,
     isConnectionError: false,
     isOffline: typeof navigator !== "undefined" ? !navigator.onLine : false,
+    isNetworkError: false,
     isSlowNetwork: false,
 };
 
