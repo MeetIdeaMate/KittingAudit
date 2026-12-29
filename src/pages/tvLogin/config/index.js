@@ -8,6 +8,7 @@ import { monitor_inprogress, monitor_pending } from "../../../assets/images";
 export const TV_QR_PREFIX = "TVCONNECT:";
 export const TV_POLL_INTERVAL_MS = 3000;
 export const TV_NETWORK_RETRY_MS = 3000;
+export const TV_SLOW_NETWORK_MS = 5000;
 export const TV_EXPIRY_CHECK_INTERVAL_MS = 30000;
 export const TV_DEFAULT_EXPIRES_SECONDS = 180;
 
@@ -34,6 +35,8 @@ export const TV_COPY = {
     monitorSubtitle: "Live overview of part verification by user",
     activeUserLabel: "Active User",
     connectionLost: "Live connection lost — trying to reconnect…",
+    networkDisconnected: "Network disconnected — please check your internet connection…",
+    networkSlow: "Slow network detected — data may take longer to update…",
 };
 
 export const INITIAL_TV_REQUEST_INFO = {
@@ -51,6 +54,8 @@ export const INITIAL_TV_SESSION_INFO = {
 export const INITIAL_TV_BOOLEANS = {
     isAccessEnded: false,
     isConnectionError: false,
+    isOffline: typeof navigator !== "undefined" ? !navigator.onLine : false,
+    isSlowNetwork: false,
 };
 
 export const getTvPartColumns = () => [
