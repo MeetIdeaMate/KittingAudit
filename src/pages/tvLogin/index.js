@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import dayjs from "dayjs";
-import { ArrowLeftOutlined, ArrowRightOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, ArrowRightOutlined, ReloadOutlined } from "@ant-design/icons";
 import { UiQRCode, UiTable } from "../../components";
 import {
     MONITOR_ACTIVE_SESSIONS_URL,
@@ -20,6 +20,7 @@ import {
 import packageJson from "../../../package.json";
 import { SessionPanel, withPanelView } from "../main/monitorScreen/scanPanel";
 import { connectEventStream } from "../../utils";
+import { isEditableElement, useTvRefresh } from "../../hooks/useTvRefresh";
 import {
     INITIAL_TV_BOOLEANS,
     INITIAL_TV_REQUEST_INFO,
@@ -31,6 +32,7 @@ import {
     TV_POLL_INTERVAL_MS,
     TV_QR_PREFIX,
     TV_SCREENS,
+    TV_SLOW_NETWORK_MS,
     TV_TOKEN_STATUS,
     getTvPartColumns,
 } from "./config";
@@ -79,6 +81,7 @@ const TvLogin = () => {
     const isCheckingSessionRef = useRef(false);
     const retryTimerRef = useRef(null);
     const streamReconnectTimerRef = useRef(null);
+    const slowNetworkTimerRef = useRef(null);
     const partColumns = useMemo(() => getTvPartColumns(), []);
 
     const getTvActiveSessions = useCallback(() => {
@@ -93,6 +96,9 @@ const TvLogin = () => {
     const [tvSessionInfo, setTvSessionInfo] = useState(INITIAL_TV_SESSION_INFO);
     const [sessions, setSessions] = useState({});
     const [tvBooleans, setTvBooleans] = useState(INITIAL_TV_BOOLEANS);
+    const { triggerRefresh } = useTvRefresh(undefined, {
+        enabled: currentScreen === TV_SCREENS.MONITOR,
+    });
 
     // 3. API queries using useQuery (manual triggers via prefetchQuery)
     useQuery(["CHECK_TV_ACTIVE_SESSIONS", ""], getTvActiveSessions, {
@@ -126,6 +132,31 @@ const TvLogin = () => {
             clearTimeout(streamReconnectTimerRef.current);
             streamReconnectTimerRef.current = null;
         }
+    }, []);
+
+    const clearSlowNetworkTimer = useCallback(() => {
+        if (slowNetworkTimerRef.current) {
+            clearTimeout(slowNetworkTimerRef.current);
+            slowNetworkTimerRef.current = null;
+        }
+        setTvBooleans((previousBooleans) =>
+            previousBooleans?.isSlowNetwork
+                ? { ...previousBooleans, isSlowNetwork: false }
+                : previousBooleans
+        );
+    }, []);
+
+    const startSlowNetworkTimer = useCallback(() => {
+        if (slowNetworkTimerRef.current) {
+            clearTimeout(slowNetworkTimerRef.current);
+        }
+        slowNetworkTimerRef.current = setTimeout(() => {
+            if (!isMountedRef.current) return;
+            setTvBooleans((previousBooleans) => ({
+                ...previousBooleans,
+                isSlowNetwork: true,
+            }));
+        }, TV_SLOW_NETWORK_MS);
     }, []);
 
     const closeStream = useCallback(() => {
@@ -218,11 +249,13 @@ const TvLogin = () => {
             clearRetryTimer();
 
             try {
+                startSlowNetworkTimer();
                 const response = await queryClient.fetchQuery(
                     ["CHECK_TV_ACTIVE_SESSIONS", ""],
                     getTvActiveSessions,
                     { staleTime: 0 }
                 );
+                clearSlowNetworkTimer();
                 if (!isMountedRef.current) return;
 
                 if (response?.status === 200 || response?.data?.statusCode === 200) {
@@ -264,10 +297,11 @@ const TvLogin = () => {
                     }, TV_NETWORK_RETRY_MS);
                 }
             } finally {
+                clearSlowNetworkTimer();
                 isCheckingSessionRef.current = false;
             }
         },
-        [applyActiveSessions, clearRetryTimer, getTvActiveSessions, queryClient, showCodeScreen]
+        [applyActiveSessions, clearRetryTimer, clearSlowNetworkTimer, getTvActiveSessions, queryClient, showCodeScreen, startSlowNetworkTimer]
     );
 
     const scrollBoard = (direction) => {
@@ -284,10 +318,49 @@ const TvLogin = () => {
         }
     };
 
+    const scrollPartDetails = (direction) => {
+        const board = scrollRef.current;
+        if (!board?.children?.length) return;
+        const start = board.children[0].offsetLeft;
+        const cards = [...board.children];
+        const activeCard =
+            cards.find((card) => card.offsetLeft - start >= board.scrollLeft - 4) ||
+            cards[0];
+        const tableBody = activeCard?.querySelector(".parts-table .ant-table-body");
+        if (!tableBody) return;
+        const step = Math.max(120, Math.round(tableBody.clientHeight * 0.6));
+        tableBody.scrollBy({ top: direction * step, behavior: "smooth" });
+    };
+
     const liveUsers = useMemo(() => Object.values(sessions), [sessions]);
     const qrValue = tvRequestInfo?.code ? `${TV_QR_PREFIX}${tvRequestInfo.code}` : "";
 
     // 5. useEffect hooks
+    useEffect(() => {
+        const handleOnline = () => {
+            setTvBooleans((previousBooleans) => ({
+                ...previousBooleans,
+                isOffline: false,
+                isSlowNetwork: false,
+            }));
+        };
+
+        const handleOffline = () => {
+            setTvBooleans((previousBooleans) => ({
+                ...previousBooleans,
+                isOffline: true,
+                isConnectionError: true,
+            }));
+        };
+
+        window.addEventListener("online", handleOnline);
+        window.addEventListener("offline", handleOffline);
+        return () => {
+            window.removeEventListener("online", handleOnline);
+            window.removeEventListener("offline", handleOffline);
+        };
+    }, []);
+
     useEffect(() => {
         isMountedRef.current = true;
         checkActiveSession({ isInitialCheck: true });
@@ -295,9 +368,10 @@ const TvLogin = () => {
         return () => {
             isMountedRef.current = false;
             clearRetryTimer();
+            clearSlowNetworkTimer();
             closeStream();
         };
-    }, [checkActiveSession, clearRetryTimer, closeStream]);
+    }, [checkActiveSession, clearRetryTimer, clearSlowNetworkTimer, closeStream]);
 
     useEffect(() => {
         if (currentScreen !== TV_SCREENS.CODE || !tvRequestInfo?.requestId) return undefined;
@@ -500,10 +574,19 @@ const TvLogin = () => {
         if (currentScreen !== TV_SCREENS.MONITOR) return undefined;
 
         const handleRemoteKeyDown = (event) => {
+            if (isEditableElement(document.activeElement) || isEditableElement(event.target)) {
+                return;
+            }
             if (event.key === "1") {
                 scrollBoard(-1);
             } else if (event.key === "2") {
                 scrollBoard(1);
+            } else if (event.key === "3" || event.key === "ArrowUp" || event.key === "PageUp") {
+                event.preventDefault();
+                scrollPartDetails(-1);
+            } else if (event.key === "4" || event.key === "ArrowDown" || event.key === "PageDown") {
+                event.preventDefault();
+                scrollPartDetails(1);
             }
         };
 
@@ -511,12 +594,29 @@ const TvLogin = () => {
         return () => window.removeEventListener("keydown", handleRemoteKeyDown);
     }, [currentScreen]);
 
+    const networkBanner = tvBooleans?.isOffline
+        ? { text: TV_COPY.networkDisconnected, isSlow: false }
+        : tvBooleans?.isConnectionError
+        ? { text: TV_COPY.connectionLost, isSlow: false }
+        : tvBooleans?.isSlowNetwork
+        ? { text: TV_COPY.networkSlow, isSlow: true }
+        : null;
+
     // 6. Return JSX
     if (currentScreen === TV_SCREENS.CHECKING) {
         return (
             <div className="tv-login-page">
                 <div className="tv-login-card">
                     <p className="tv-login-checking">{TV_COPY.checkingStatus}</p>
+                    {networkBanner && (
+                        <div
+                            className={`monitor-connection-warning ${
+                                networkBanner.isSlow ? "monitor-connection-warning--slow" : ""
+                            }`}
+                        >
+                            {networkBanner.text}
+                        </div>
+                    )}
                 </div>
             </div>
         );
@@ -588,9 +688,13 @@ const TvLogin = () => {
                         </div>
                     </div>
 
-                    {tvBooleans?.isConnectionError && (
-                        <div className="monitor-connection-warning">
-                            {TV_COPY.connectionLost}
+                    {networkBanner && (
+                        <div
+                            className={`monitor-connection-warning ${
+                                networkBanner.isSlow ? "monitor-connection-warning--slow" : ""
+                            }`}
+                        >
+                            {networkBanner.text}
                         </div>
                     )}
 
@@ -698,6 +802,16 @@ const TvLogin = () => {
                     </button>
                 </div>
             </div>
+            <button
+                type="button"
+                className="tv-refresh-button"
+                onClick={triggerRefresh}
+                aria-label="Refresh app"
+                title="Refresh (F5 / Red / 0)"
+            >
+                <ReloadOutlined aria-hidden="true" />
+                <span>Refresh</span>
+            </button>
         </div>
     );
 };
