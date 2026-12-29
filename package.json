@@ -1,6 +1,6 @@
 {
   "name": "processaudit",
-  "version": "v1.0.3.6",
+  "version": "v1.0.3.7",
   "private": true,
   "proxy": "https://audit-dev.techlambdas.com",
   "dependencies": {

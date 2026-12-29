@@ -58,7 +58,7 @@ export function reloadWithCacheBust() {
  * (F5 / 116, ColorF0Red / 403, 0 / 48) and triggers either a soft refresh
  * callback or a cache-busted full page reload.
  */
-export function useTvRefresh(onRefresh) {
+export function useTvRefresh(onRefresh, { enabled = true } = {}) {
     const triggerRefresh = useCallback(() => {
         if (typeof onRefresh === "function") {
             onRefresh();
@@ -68,6 +68,10 @@ export function useTvRefresh(onRefresh) {
     }, [onRefresh]);
 
     useEffect(() => {
+        if (!enabled) {
+            return undefined;
+        }
+
         const handleKeyDown = (e) => {
             if (e.defaultPrevented || e.repeat) {
                 return;
@@ -97,7 +101,7 @@ export function useTvRefresh(onRefresh) {
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [triggerRefresh]);
+    }, [enabled, triggerRefresh]);
 
     return { triggerRefresh };
 }

@@ -16,7 +16,7 @@ const getCurrentPart = (session) =>
 // An event carries both, so the previous session is needed to know which one is new.
 const getPanelView = (session, prevSession) => {
     const hasBoxImages = Boolean(session?.parentPartImageUrls?.length);
-    const hasScan = session?.latestScan !== undefined && Boolean(getCurrentPart(session));
+    const hasScan = Boolean(session?.latestScan);
 
     if (prevSession?.panelView && prevSession?.cslDetailInfoId === session?.cslDetailInfoId) {
         if (hasBoxImages && boxKey(session) !== boxKey(prevSession)) return PANEL_VIEW.BOX;
@@ -125,6 +125,6 @@ const BoxImagesPanel = ({ images }) => (
 
 export const SessionPanel = ({ session }) => {
     if (session?.panelView === PANEL_VIEW.BOX) return <BoxImagesPanel images={session?.parentPartImageUrls} />;
-    if (session?.panelView === PANEL_VIEW.SCAN) return <ScanResultPanel session={session} />;
+    if (session?.panelView === PANEL_VIEW.SCAN && session?.latestScan) return <ScanResultPanel session={session} />;
     return null;
 };

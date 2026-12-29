@@ -36,6 +36,11 @@ height: 92vh;
     color: $ms-red;
     font-size: 12px;
     font-weight: 600;
+
+    &--slow {
+        background: $ms-orange-tint;
+        color: #b45309;
+    }
 }
 
 .monitor-header {

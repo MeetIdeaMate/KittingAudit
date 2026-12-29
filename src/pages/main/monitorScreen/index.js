@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { showToast } from "../../../components/UiToastNotification";
 import { SessionPanel, withPanelView } from "./scanPanel";
 import { connectEventStream } from "../../../utils";
+import { isEditableElement } from "../../../hooks/useTvRefresh";
 import "./Styles.scss";
 import {
     ArrowLeftOutlined,
@@ -108,6 +109,9 @@ export const PartsVerification = () => {
     const liveUserIdsRef = useRef(new Set());
     const [sessions, setSessions] = useState({});
     const [connectionError, setConnectionError] = useState(false);
+    const [isOffline, setIsOffline] = useState(
+        typeof navigator !== "undefined" ? !navigator.onLine : false
+    );
     const [selectedUsers, setSelectedUsers] = useState(null);
     const [pinnedUserIds, setPinnedUserIds] = useState([]);
 
@@ -123,12 +127,50 @@ export const PartsVerification = () => {
         if (left !== undefined) board.scrollTo({ left, behavior: "smooth" });
     };
 
+    const scrollPartDetails = (direction) => {
+        const board = scrollRef.current;
+        if (!board?.children?.length) return;
+        const start = board.children[0].offsetLeft;
+        const cards = [...board.children];
+        const activeCard =
+            cards.find((card) => card.offsetLeft - start >= board.scrollLeft - 4) ||
+            cards[0];
+        const tableBody = activeCard?.querySelector(".parts-table .ant-table-body");
+        if (!tableBody) return;
+        const step = Math.max(120, Math.round(tableBody.clientHeight * 0.6));
+        tableBody.scrollBy({ top: direction * step, behavior: "smooth" });
+    };
+
+    useEffect(() => {
+        const handleOnline = () => setIsOffline(false);
+        const handleOffline = () => {
+            setIsOffline(true);
+            setConnectionError(true);
+        };
+
+        window.addEventListener("online", handleOnline);
+        window.addEventListener("offline", handleOffline);
+        return () => {
+            window.removeEventListener("online", handleOnline);
+            window.removeEventListener("offline", handleOffline);
+        };
+    }, []);
+
     useEffect(() => {
         const handleRemoteKeyDown = (event) => {
+            if (isEditableElement(document.activeElement) || isEditableElement(event.target)) {
+                return;
+            }
             if (event.key === "1") {
                 scrollBoard(-1);
             } else if (event.key === "2") {
                 scrollBoard(1);
+            } else if (event.key === "3" || event.key === "ArrowUp" || event.key === "PageUp") {
+                event.preventDefault();
+                scrollPartDetails(-1);
+            } else if (event.key === "4" || event.key === "ArrowDown" || event.key === "PageDown") {
+                event.preventDefault();
+                scrollPartDetails(1);
             }
         };
 
@@ -269,9 +311,11 @@ export const PartsVerification = () => {
                 </div>
             </div>
 
-            {connectionError && (
+            {(isOffline || connectionError) && (
                 <div className="monitor-connection-warning">
-                    Live connection lost — trying to reconnect…
+                    {isOffline
+                        ? "Network disconnected — please check your internet connection…"
+                        : "Live connection lost — trying to reconnect…"}
                 </div>
             )}
 
