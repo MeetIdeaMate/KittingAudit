@@ -70,6 +70,23 @@ const toSessionMap = (sessionList, previousSessions) =>
         return sessionMap;
     }, {});
 
+const TvDinoIcon = () => (
+    <svg
+        className="tv-dino-svg"
+        viewBox="0 0 88 94"
+        width="64"
+        height="68"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+    >
+        <path
+            d="M44 4h32v4h4v16h-4v4h-12v4h10v4h-14v8h6v10h-4v-6h-2v12h-4v6h-4v4h-4v14h6v4H40V76h-4v-6h-4v10h6v4H26V66h-4v-4h-4v-4h-4v-6h-4V36h4v8h4v4h4v2h6v-4h4v-4h4v-4h4v-4h4V14h4V8h4V4zm8 6v4h4v-4h-4z"
+            fill="currentColor"
+        />
+    </svg>
+);
+
 const TvLogin = () => {
     // 1. Variable declarations
     const queryClient = useQueryClient();
@@ -189,11 +206,13 @@ const TvLogin = () => {
         clearRetryTimer();
 
         try {
+            startSlowNetworkTimer();
             const response = await queryClient.fetchQuery(
                 ["REQUEST_TV_CODE", ""],
                 requestTvCode,
                 { staleTime: 0 }
             );
+            clearSlowNetworkTimer();
             if (!isMountedRef.current) return;
 
             const tvRequest = response?.data?.result?.tvRequest;
@@ -201,6 +220,11 @@ const TvLogin = () => {
                 const nextExpiresIn = Number(tvRequest?.expiresInSeconds) > 0
                     ? Number(tvRequest?.expiresInSeconds)
                     : TV_DEFAULT_EXPIRES_SECONDS;
+                setTvBooleans((previousBooleans) => ({
+                    ...previousBooleans,
+                    isNetworkError: false,
+                    isSlowNetwork: false,
+                }));
                 setTvRequestInfo({
                     requestId: tvRequest.requestId,
                     code: tvRequest.code,
@@ -209,19 +233,29 @@ const TvLogin = () => {
                 setCountdownSeconds(nextExpiresIn);
                 setCurrentScreen(TV_SCREENS.CODE);
             } else {
+                setTvBooleans((previousBooleans) => ({
+                    ...previousBooleans,
+                    isNetworkError: true,
+                }));
                 retryTimerRef.current = setTimeout(() => {
                     requestNewCode();
                 }, TV_NETWORK_RETRY_MS);
             }
         } catch (requestError) {
+            clearSlowNetworkTimer();
             if (!isMountedRef.current) return;
+            setTvBooleans((previousBooleans) => ({
+                ...previousBooleans,
+                isNetworkError: true,
+            }));
             retryTimerRef.current = setTimeout(() => {
                 requestNewCode();
             }, TV_NETWORK_RETRY_MS);
         } finally {
+            clearSlowNetworkTimer();
             isRequestingCodeRef.current = false;
         }
-    }, [clearRetryTimer, queryClient]);
+    }, [clearRetryTimer, clearSlowNetworkTimer, queryClient, startSlowNetworkTimer]);
 
     const showCodeScreen = useCallback(
         ({ isAccessEnded = false } = {}) => {
@@ -263,35 +297,46 @@ const TvLogin = () => {
                     setTvBooleans((previousBooleans) => ({
                         ...previousBooleans,
                         isConnectionError: false,
+                        isNetworkError: false,
+                        isSlowNetwork: false,
                         ...(isInitialCheck ? { isAccessEnded: false } : {}),
                     }));
                     setCurrentScreen(TV_SCREENS.MONITOR);
                     onAuthorized?.();
                 } else if (isUnauthorizedStatus(getResponseStatus(response))) {
+                    setTvBooleans((previousBooleans) => ({
+                        ...previousBooleans,
+                        isNetworkError: false,
+                        isSlowNetwork: false,
+                    }));
                     showCodeScreen({ isAccessEnded: false });
                 } else {
-                    if (!isInitialCheck) {
-                        setTvBooleans((previousBooleans) => ({
-                            ...previousBooleans,
-                            isConnectionError: true,
-                        }));
-                    }
+                    setTvBooleans((previousBooleans) => ({
+                        ...previousBooleans,
+                        isNetworkError: true,
+                        ...(!isInitialCheck ? { isConnectionError: true } : {}),
+                    }));
                     retryTimerRef.current = setTimeout(() => {
                         checkActiveSession({ onAuthorized, isInitialCheck });
                     }, TV_NETWORK_RETRY_MS);
                 }
             } catch (sessionError) {
+                clearSlowNetworkTimer();
                 if (!isMountedRef.current) return;
                 const status = getResponseStatus(sessionError);
                 if (isUnauthorizedStatus(status)) {
+                    setTvBooleans((previousBooleans) => ({
+                        ...previousBooleans,
+                        isNetworkError: false,
+                        isSlowNetwork: false,
+                    }));
                     showCodeScreen({ isAccessEnded: false });
                 } else {
-                    if (!isInitialCheck) {
-                        setTvBooleans((previousBooleans) => ({
-                            ...previousBooleans,
-                            isConnectionError: true,
-                        }));
-                    }
+                    setTvBooleans((previousBooleans) => ({
+                        ...previousBooleans,
+                        isNetworkError: true,
+                        ...(!isInitialCheck ? { isConnectionError: true } : {}),
+                    }));
                     retryTimerRef.current = setTimeout(() => {
                         checkActiveSession({ onAuthorized, isInitialCheck });
                     }, TV_NETWORK_RETRY_MS);
@@ -341,6 +386,7 @@ const TvLogin = () => {
             setTvBooleans((previousBooleans) => ({
                 ...previousBooleans,
                 isOffline: false,
+                isNetworkError: false,
                 isSlowNetwork: false,
             }));
         };
@@ -349,6 +395,7 @@ const TvLogin = () => {
             setTvBooleans((previousBooleans) => ({
                 ...previousBooleans,
                 isOffline: true,
+                isNetworkError: true,
                 isConnectionError: true,
             }));
         };
@@ -411,6 +458,11 @@ const TvLogin = () => {
 
                 const tvToken = response?.data?.result?.tvToken;
                 const tokenStatus = tvToken?.status;
+                setTvBooleans((previousBooleans) =>
+                    previousBooleans?.isNetworkError
+                        ? { ...previousBooleans, isNetworkError: false }
+                        : previousBooleans
+                );
 
                 if (tokenStatus === TV_TOKEN_STATUS.CONNECTED) {
                     setTvSessionInfo({
@@ -441,6 +493,12 @@ const TvLogin = () => {
                 if (isUnauthorizedStatus(status)) {
                     requestNewCode();
                     return;
+                }
+                if (!status) {
+                    setTvBooleans((previousBooleans) => ({
+                        ...previousBooleans,
+                        isNetworkError: true,
+                    }));
                 }
                 scheduleNextPoll();
             }
@@ -594,12 +652,28 @@ const TvLogin = () => {
         return () => window.removeEventListener("keydown", handleRemoteKeyDown);
     }, [currentScreen]);
 
+    const networkStatus = tvBooleans?.isOffline || tvBooleans?.isNetworkError
+        ? {
+              type: "offline",
+              title: TV_COPY.offlineTitle,
+              subtitle: TV_COPY.offlineSubtitle,
+              code: TV_COPY.offlineCode,
+          }
+        : tvBooleans?.isSlowNetwork
+        ? {
+              type: "slow",
+              title: TV_COPY.slowTitle,
+              subtitle: TV_COPY.slowSubtitle,
+              code: TV_COPY.slowCode,
+          }
+        : null;
+
     const networkBanner = tvBooleans?.isOffline
-        ? { text: TV_COPY.networkDisconnected, isSlow: false }
-        : tvBooleans?.isConnectionError
+        ? { text: TV_COPY.networkDisconnected || TV_COPY.offlineSubtitle, isSlow: false }
+        : tvBooleans?.isConnectionError || tvBooleans?.isNetworkError
         ? { text: TV_COPY.connectionLost, isSlow: false }
         : tvBooleans?.isSlowNetwork
-        ? { text: TV_COPY.networkSlow, isSlow: true }
+        ? { text: TV_COPY.networkSlow || TV_COPY.slowSubtitle, isSlow: true }
         : null;
 
     // 6. Return JSX
@@ -607,15 +681,18 @@ const TvLogin = () => {
         return (
             <div className="tv-login-page">
                 <div className="tv-login-card">
-                    <p className="tv-login-checking">{TV_COPY.checkingStatus}</p>
-                    {networkBanner && (
+                    {networkStatus ? (
                         <div
-                            className={`monitor-connection-warning ${
-                                networkBanner.isSlow ? "monitor-connection-warning--slow" : ""
-                            }`}
+                            className={`tv-dino-notice tv-dino-notice--full tv-dino-notice--${networkStatus.type}`}
+                            role="status"
                         >
-                            {networkBanner.text}
+                            <TvDinoIcon />
+                            <h2 className="tv-dino-title">{networkStatus.title}</h2>
+                            <p className="tv-dino-subtitle">{networkStatus.subtitle}</p>
+                            <span className="tv-dino-code">{networkStatus.code}</span>
                         </div>
+                    ) : (
+                        <p className="tv-login-checking">{TV_COPY.checkingStatus}</p>
                     )}
                 </div>
             </div>
@@ -645,6 +722,31 @@ const TvLogin = () => {
                     </div>
 
                     <div className="tv-login-content">
+                        <div className="tv-login-brand">
+                            <img
+                                src={tl_pdf_logo}
+                                alt="TechLambdas"
+                                className="tv-login-brand-logo"
+                            />
+                            {packageJson?.version && (
+                                <span className="tv-monitor-brand-version">
+                                    {packageJson.version}
+                                </span>
+                            )}
+                        </div>
+                        {networkStatus && (
+                            <div
+                                className={`tv-dino-notice tv-dino-notice--${networkStatus.type}`}
+                                role="status"
+                            >
+                                <TvDinoIcon />
+                                <div className="tv-dino-text">
+                                    <div className="tv-dino-title">{networkStatus.title}</div>
+                                    <div className="tv-dino-subtitle">{networkStatus.subtitle}</div>
+                                    <span className="tv-dino-code">{networkStatus.code}</span>
+                                </div>
+                            </div>
+                        )}
                         {tvBooleans?.isAccessEnded && (
                             <div className="tv-access-ended-banner" role="alert">
                                 {TV_COPY.accessEnded}
