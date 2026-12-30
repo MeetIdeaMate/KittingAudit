@@ -16,7 +16,7 @@ const getCurrentPart = (session) =>
 // An event carries both, so the previous session is needed to know which one is new.
 const getPanelView = (session, prevSession) => {
     const hasBoxImages = Boolean(session?.parentPartImageUrls?.length);
-    const hasScan = session?.latestScan !== undefined && Boolean(getCurrentPart(session));
+    const hasScan = Boolean(session?.latestScan);
 
     if (prevSession?.panelView && prevSession?.cslDetailInfoId === session?.cslDetailInfoId) {
         if (hasBoxImages && boxKey(session) !== boxKey(prevSession)) return PANEL_VIEW.BOX;
@@ -70,12 +70,15 @@ const ScanResultPanel = ({ session }) => {
 
             <div className="scan-section">
                 <div className="scan-section-title">Expected Part</div>
-                <div className="scan-section-image">
-                    {part?.referenceImageUrl ? (
-                        <Image src={`${MASTERDATA_URL}/get_image/${part?.referenceImageUrl}`} alt="Expected part" />
-                    ) : (
-                        <span className="scan-section-empty">No reference image</span>
-                    )}
+                <div className="scan-section-body">
+                    <div className="scan-section-image">
+                        {part?.referenceImageUrl ? (
+                            <Image src={`${MASTERDATA_URL}/get_image/${part?.referenceImageUrl}`} alt="Expected part" />
+                        ) : (
+                            <span className="scan-section-empty">No reference image</span>
+                        )}
+                    </div>
+                    <div className="scan-section-missing" aria-hidden="true" />
                 </div>
             </div>
 
@@ -94,13 +97,11 @@ const ScanResultPanel = ({ session }) => {
                             <span className="scan-section-empty">{scan ? "Image not available" : "Not scanned yet"}</span>
                         )}
                     </div>
-                    {missingFeatures.length > 0 && (
-                        <ul className="scan-section-missing">
-                            {missingFeatures.map((feature, index) => (
-                                <li key={`${feature}-${index}`}>{feature}</li>
-                            ))}
-                        </ul>
-                    )}
+                    <ul className="scan-section-missing">
+                        {missingFeatures.map((feature, index) => (
+                            <li key={`${feature}-${index}`}>{feature}</li>
+                        ))}
+                    </ul>
                 </div>
             </div>
         </div>
@@ -124,6 +125,6 @@ const BoxImagesPanel = ({ images }) => (
 
 export const SessionPanel = ({ session }) => {
     if (session?.panelView === PANEL_VIEW.BOX) return <BoxImagesPanel images={session?.parentPartImageUrls} />;
-    if (session?.panelView === PANEL_VIEW.SCAN) return <ScanResultPanel session={session} />;
+    if (session?.panelView === PANEL_VIEW.SCAN && session?.latestScan) return <ScanResultPanel session={session} />;
     return null;
 };

@@ -1,6 +1,7 @@
 import React from "react";
 import "./style.scss";
 import dayjs from "dayjs";
+import { QRCodeSVG } from "qrcode.react";
 
 
 const TableHead = () => (
@@ -102,10 +103,17 @@ const AuditReportOldFormat = ({ selectedRecord, vendorName }) => {
 
     const totalRowCount = combinedParts?.length;
     const shouldBreakBeforeBottom = totalRowCount > 18;
+    // QR value = contract number - FIM number (the same two values shown in the header)
+    const qrValue = [selectedRecord?.parentPartNumber].filter(Boolean).join("-");
 
     return (
         <>
             <div className="audit-report-old">
+                {qrValue && (
+                    <div className="report-qr">
+                        <QRCodeSVG value={qrValue} size={72} />
+                    </div>
+                )}
                 <div className="report-header">
                     <h3 style={{ padding: 0, margin: 0 }}>{vendorName}</h3>
                     <p style={{ padding: 0, margin: 0 }}>Contract-Wise Packed Audit Report</p>

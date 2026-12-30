@@ -7,8 +7,8 @@ import { useSelector } from 'react-redux';
 function App() {
     const spinner = useSelector(state => state.isLoading?.loading);
 
-  return (
-            <>
+    return (
+        <>
             <BrowserRouter>
                 <UiLoadingSpinner spinning={spinner} />
                 <RouterNavigation />
@@ -16,7 +16,7 @@ function App() {
             </BrowserRouter>
             <UiToastNotification/>
         </>
-  );
+    );
 }
 
 export default App;
